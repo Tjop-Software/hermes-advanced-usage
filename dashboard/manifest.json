@@ -1,9 +1,9 @@
 {
-  "name": "claude-code-usage",
-  "label": "Claude Usage",
-  "description": "Claude plan usage limits and local Claude Code token activity.",
+  "name": "advanced-usage",
+  "label": "Advanced Usage",
+  "description": "Plan limits, credits, tokens and cost across Claude, Hermes, Nous Portal, Codex and OpenRouter.",
   "icon": "Activity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tab": { "hidden": true },
   "api": "plugin_api.py"
 }

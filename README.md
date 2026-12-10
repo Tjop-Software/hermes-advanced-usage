@@ -1,62 +1,86 @@
-# Claude Code Usage — a Hermes plugin
+# Advanced Usage — a Hermes plugin
 
-Track your Claude plan usage limits for **Claude Code** from inside [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+![Advanced Usage: every plan limit, credit balance and token you spend, in one expandable widget inside Hermes](assets/cover.png)
 
-If you drive Claude Code from Hermes (for example through the `claude-code` skill or a team of role agents), you burn through the same 5-hour and weekly limits that claude.ai shows under **Settings → Usage**. This plugin puts that card in Hermes and lets your agents check it too.
+**All your AI usage in one expandable widget inside [Hermes Agent](https://github.com/NousResearch/hermes-agent).**
 
-## What you get
+If you run Claude Code, Codex or several model providers through Hermes, your limits live in different places: claude.ai's usage page, the Nous Portal and OpenRouter dashboards, and Hermes' own session store. Advanced Usage puts them side by side as collapsible cards and warns you before you hit a wall. A tool lets your agents check the same numbers before they start heavy work.
 
-| Surface | What it shows |
-|---|---|
-| **Desktop pane** ("Claude usage") | The "Plan usage limits" card: 5-hour limit, weekly limit(s), reset times, percentage bars. Also a 24-hour sparkline of the 5-hour limit, this week's split by surface (Claude Code, chats, …), and local token activity. |
-| **Page** at `/claude-usage` + sidebar entry | The same panel, full size. |
-| **Status-bar chip** | `Claude 58% · 8%`, with reset times on hover (classic shell; in the redesign it appears in the rail's System popover). |
-| **⌘K commands** | *Claude usage: Open*, *Refresh now*, *Open claude.ai usage settings*. |
-| **Alerts** | An in-app toast (and an OS notification if you are away) when a limit crosses 80% and 95%. Each fires once per limit window. |
-| **Agent tool** `claude_code_usage` | Returns the same data as JSON so an agent can check headroom before delegating heavy work to Claude Code. `include_local: true` adds token totals by model. |
+## Sources
 
-### Local activity
+| Card | What it shows | Where it comes from |
+|---|---|---|
+| **Claude plan** | 5-hour and weekly limits with reset times, a 24 h history line, this week's split by surface, and local Claude Code tokens by model and entry point | The endpoint behind Claude Code's `/usage`, using Claude Code's own stored sign-in. Transcripts come from `~/.claude/projects`. |
+| **Hermes activity** | Sessions, API calls, tokens and estimated cost for today, 7 days and 30 days, broken down by model, surface and provider | Hermes' session store (`state.db`), opened read-only |
+| **Nous Portal** | Subscription and credit balance | Hermes' published `agent.account_usage` API |
+| **OpenAI Codex** | Codex 5-hour and weekly windows | `agent.account_usage` (shown when connected) |
+| **OpenRouter** | Credit balance | `agent.account_usage` (shown when connected) |
+| **Anthropic (Hermes route)** | Hermes' own Anthropic credential | `agent.account_usage`. Off by default, because it's usually the same plan as the Claude card. |
 
-Token totals (input, output, cache read/write) come from Claude Code's own transcripts in `~/.claude/projects/**/*.jsonl`, including subagent transcripts. They are grouped by model and entry point (CLI, headless `claude -p`, Agent SDK, Claude desktop app), for the current 5-hour window, today, and this week.
+Sources that aren't connected are hidden. Turn on **Settings → Show sources that are not connected** to see why each one is missing.
 
-## How it works
+## Surfaces
 
-- **Plan limits** come from the endpoint behind Claude Code's `/usage` command and claude.ai's usage card (`GET https://api.anthropic.com/api/oauth/usage`). The request is authenticated with the OAuth token Claude Code already stores in `~/.claude/.credentials.json`.
-- The plugin **only reads** that token. It never refreshes, rotates or writes it, because doing that behind Claude Code's back could sign Claude Code out. If the token has expired, the plugin shows the last good reading marked *stale*. Run any `claude` command to refresh the token.
-- The endpoint is called at most once a minute; the desktop polls every 2 minutes. The last reading and a 14-day history (one point per 5 minutes) are stored under `$HERMES_HOME/plugin-data/claude-code-usage/`.
-- The token never leaves the plugin backend. It is never sent to the desktop UI, logged, or included in tool output.
+<p>
+  <img src="assets/screenshot-panel.png" alt="Expanded Claude plan and Hermes activity cards" width="360">
+  &nbsp;
+  <img src="assets/screenshot-settings.png" alt="In-widget settings: sources, alert thresholds, refresh interval" width="360">
+</p>
 
-> **Note:** `/api/oauth/usage` is undocumented and used by Anthropic's own clients. Its shape may change without notice. The plugin reads the generic `limits` array first and falls back to the older `five_hour` / `seven_day` fields.
+- **Pane** ("Usage"), docked on the right, plus a full page at `/usage` with a sidebar entry. Each card collapses to one line showing its highest meter, and expands to show meters, stats, breakdowns and tabbed time windows. Expanded and collapsed states are remembered.
+- **Status-bar chip** showing `Usage 93%` for the highest meter across all sources, with every meter listed on hover. It appears in the classic shell; in the redesign it is in the rail's System popover.
+- **Alerts** when any meter crosses your warn or critical threshold (80% and 95% by default). You get an in-app toast, plus an OS notification if Hermes is in the background. Each alert fires once per limit window.
+- **In-widget settings** for which sources to show, alert thresholds, OS notifications and the refresh interval.
+- **⌘K commands**: *Usage: Open*, *Refresh now*, *Expand all cards*, *Collapse all cards*.
+- **Agent tool `usage_overview`** returns the same cards as JSON, filtered by `sources`, with optional `detail` breakdowns. Agents can use it to check headroom before delegating, for example before handing a long job to Claude Code.
 
-## Requirements
+## Privacy and safety
 
-- Hermes Agent with the desktop app (the agent tool also works on the CLI and gateway).
-- Claude Code signed in with a Claude **Pro / Max / Team** plan. API-key logins have no plan limits to show.
-- Honours `CLAUDE_CONFIG_DIR` if you have moved Claude Code's config directory.
+- **Everything is read-only.** No credential is refreshed, rotated or written. Claude Code's token is only read, so this plugin can't sign Claude Code out. Provider reads go through Hermes with `read_only=True`.
+- Credentials never leave the plugin backend. They are not sent to the UI, written to logs or included in tool output.
+- Network calls go only to the providers you're signed in to (Anthropic, plus whatever Hermes' account-usage API contacts for Nous, Codex and OpenRouter). Each source is cached for 60 seconds.
+- Local state is kept in `$HERMES_HOME/plugin-data/advanced-usage/`: the last Claude reading and a 14-day history with one point every 5 minutes.
+
+> **Notes**
+> - The Claude limits come from `/api/oauth/usage`. It is undocumented and used by Anthropic's own clients, so its shape may change without notice. The plugin reads the generic `limits` array first and falls back to the older fields.
+> - Hermes costs are estimates at API list prices. On a subscription route, such as Claude Pro through Anthropic OAuth, they show what the usage would have cost; you are not billed per token.
+> - Sessions count towards the window they *started* in.
 
 ## Install
 
 ```bash
-hermes plugins install tjopsec/hermes-claude-code-usage
-hermes plugins enable claude-code-usage
+hermes plugins install tjopsec/hermes-advanced-usage
+hermes plugins enable advanced-usage
 ```
 
-Then, in the desktop app, open **Capabilities → Plugins** and switch on **Claude Code Usage**. The desktop half is opt-in. Open the pane from ⌘K → *Claude usage: Open*, or from the sidebar.
+Then, in the desktop app, open **Capabilities → Plugins** and switch on **Advanced Usage**. The desktop half is opt-in. Open it from the sidebar or with ⌘K → *Usage: Open*.
 
-### Manual install
+### Requirements
 
-Clone the repo into `$HERMES_HOME/plugins/claude-code-usage/` (the folder name must match), then run the enable step above.
+- Hermes Agent with the desktop app. The agent tool also works in the CLI and the gateway.
+- For the Claude card: Claude Code signed in with a Claude **Pro / Max / Team** plan. API-key logins have no plan limits. `CLAUDE_CONFIG_DIR` is honoured.
 
 ## Layout
 
 ```
-plugin.yaml              agent-side manifest (declares the claude_code_usage tool)
-__init__.py              registers the tool
-usage_core.py            shared logic: fetch, normalise, cache, history, transcript scan
-dashboard/manifest.json  backend manifest
-dashboard/plugin_api.py  FastAPI routes at /api/plugins/claude-code-usage/{usage,local,history,health}
-desktop/plugin.js        desktop UI (pane, page, chip, palette, alerts)
+plugin.yaml                 agent manifest (declares usage_overview)
+__init__.py                 registers the tool
+_loader.py                  loads the advanced_usage package by path
+advanced_usage/
+  cards.py                  source registry, caching, overview
+  claude_code.py            Claude plan limits, history, transcript scan
+  hermes_activity.py        Hermes session store aggregation
+  accounts.py               Nous / Codex / OpenRouter via agent.account_usage
+  common.py                 card shape helpers
+dashboard/plugin_api.py     /api/plugins/advanced-usage/{overview,card/<id>,sources,history,health}
+desktop/plugin.js           pane, page, chip, settings, alerts, palette
+assets/                     cover and screenshots
+catalog/advanced-usage.yaml draft Hermes plugin-catalog entry
 ```
+
+## Adding a source
+
+Write a `build_card(**kw) -> dict` that returns the card shape documented in `advanced_usage/__init__.py`, then register it in `SOURCES` in `cards.py`. The desktop UI, alerts, chip and agent tool all pick it up automatically.
 
 ## Licence
 

@@ -1,17 +1,18 @@
-name: claude-code-usage
-label: Claude Code Usage
+name: advanced-usage
+label: Advanced Usage
 kind: standalone
-version: 0.1.0
+version: 0.2.0
 author: tjopsec
 license: MIT
-homepage: https://github.com/tjopsec/hermes-claude-code-usage
+homepage: https://github.com/tjopsec/hermes-advanced-usage
 description: >
-  Track your Claude plan usage limits (5-hour and weekly) for Claude Code
-  inside Hermes. Desktop pane and status-bar chip mirror claude.ai's "Plan
-  usage limits" card, with local token totals by model from Claude Code's
-  transcripts. Adds a read-only claude_code_usage tool so agents can check
-  headroom before delegating work to Claude Code. Reads Claude Code's
-  existing sign-in; never refreshes or writes it.
+  One expandable widget for all your AI usage in Hermes: Claude plan limits
+  (5-hour and weekly, shared by Claude Code and Hermes' Anthropic route),
+  Hermes' own tokens and estimated cost by model and surface, Nous Portal
+  credits, and OpenAI Codex / OpenRouter limits when connected. Desktop pane,
+  page, status-bar chip and threshold alerts, plus a read-only usage_overview
+  tool so agents can check headroom before delegating. Read-only: never
+  refreshes or writes any credential.
 provides_tools:
-  - claude_code_usage
+  - usage_overview
 provides_hooks: []

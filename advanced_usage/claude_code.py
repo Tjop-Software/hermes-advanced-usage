@@ -1,4 +1,4 @@
-"""Claude Code plan-usage reader, shared by the agent tool and the dashboard API.
+"""Claude plan-usage reader (the plan Claude Code — and Hermes' Anthropic OAuth route — draw on).
 
 Two sources, both read-only:
 
@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-PLUGIN_ID = "claude-code-usage"
+PLUGIN_ID = "advanced-usage"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 CACHE_TTL_SECONDS = 60          # never hit the endpoint more than once a minute
 FORCE_MIN_SECONDS = 15          # even a forced refresh is throttled
@@ -66,13 +66,23 @@ def claude_dir() -> Path:
     return Path(env).expanduser() if env else Path.home() / ".claude"
 
 
-def data_dir() -> Path:
+def hermes_home() -> Path:
     try:
         from hermes_constants import get_hermes_home
-        home = Path(get_hermes_home())
+        return Path(get_hermes_home())
     except Exception:
-        home = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
-    path = home / "plugin-data" / PLUGIN_ID
+        return Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
+
+
+def data_dir() -> Path:
+    path = hermes_home() / "plugin-data" / PLUGIN_ID
+    if not path.exists():
+        legacy = hermes_home() / "plugin-data" / "claude-code-usage"  # v0.1 name
+        if legacy.is_dir():
+            try:
+                os.replace(legacy, path)
+            except OSError:
+                pass
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -249,7 +259,7 @@ def _fetch(token: str) -> dict:
         "Authorization": f"Bearer {token}",
         "anthropic-beta": "oauth-2025-04-20",
         "Content-Type": "application/json",
-        "User-Agent": "hermes-claude-code-usage/1.0",
+        "User-Agent": "hermes-advanced-usage/0.2",
     })
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
