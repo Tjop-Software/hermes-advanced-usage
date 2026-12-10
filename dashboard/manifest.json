@@ -1,0 +1,9 @@
+{
+  "name": "claude-code-usage",
+  "label": "Claude Usage",
+  "description": "Claude plan usage limits and local Claude Code token activity.",
+  "icon": "Activity",
+  "version": "0.1.0",
+  "tab": { "hidden": true },
+  "api": "plugin_api.py"
+}
