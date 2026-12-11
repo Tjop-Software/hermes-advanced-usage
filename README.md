@@ -49,7 +49,7 @@ Sources that aren't connected are hidden. Turn on **Settings → Show sources th
 ## Install
 
 ```bash
-hermes plugins install tjopsec/hermes-advanced-usage
+hermes plugins install Tjopsec-Software/hermes-advanced-usage
 hermes plugins enable advanced-usage
 ```
 
