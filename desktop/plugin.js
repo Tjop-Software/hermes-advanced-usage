@@ -689,8 +689,9 @@ function SourceCard({ card }) {
   const open = !!exp[card.id]
   const top = [...(card.meters || [])].filter(m => m.percent_precise != null).sort((a, b) => b.percent_precise - a.percent_precise)[0]
   const level = card.status === 'error' ? 'critical' : levelOf(top?.percent_precise, s)
-  const summary = top ? `${top.percent}%` : card.stats?.[0] ? `${card.stats[0].value}` : ''
-  const summaryLabel = top ? top.label : card.stats?.[0]?.label
+  const firstStat = (card.stats || []).find(st => String(st.value).length <= 16)
+  const summary = top ? `${top.percent}%` : firstStat ? `${firstStat.value}` : ''
+  const summaryLabel = top ? top.label : firstStat?.label
   return jsxs('div', {
     className: 'au-card',
     children: [

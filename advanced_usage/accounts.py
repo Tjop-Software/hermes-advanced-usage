@@ -83,7 +83,8 @@ def build_nous_card(**_) -> dict:
         if not line or _NOUS_SKIP.search(line):
             continue
         m = _KV.match(line)
-        if m and not re.search(r"[█▓░▏▎▍▌▋▊▉]", line):
+        # Only short "Label: value" lines are stats; sentences that merely contain a colon are details.
+        if m and len(m.group(2).strip()) <= 28 and ". " not in m.group(2) and not re.search(r"[█▓░▏▎▍▌▋▊▉]", line):
             label, value = m.group(1).strip(), m.group(2).strip()
             pct = re.match(r"^(\d+(?:\.\d+)?)%", value)
             if pct:
