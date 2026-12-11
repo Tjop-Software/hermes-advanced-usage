@@ -10,7 +10,7 @@ If you run Claude Code, Codex or several model providers through Hermes, your li
 
 | Card | What it shows | Where it comes from |
 |---|---|---|
-| **Claude plan** | 5-hour and weekly limits with reset times, a 24 h history line, this week's split by surface, and local Claude Code tokens by model and entry point | The endpoint behind Claude Code's `/usage`, using Claude Code's own stored sign-in. Transcripts come from `~/.claude/projects`. |
+| **Claude plan** | 5-hour and weekly limits with reset times, a 24 h history line, this week's split by surface, and what used the plan in each window (Hermes' Anthropic calls from every profile, plus local Claude Code transcripts) by source and model | The endpoint behind Claude Code's `/usage`, using Claude Code's stored sign-in or Hermes' Anthropic OAuth sign-in. Hermes activity comes from each profile's `state.db`; transcripts from `~/.claude/projects`. |
 | **Hermes activity** | Sessions, API calls, tokens and estimated cost for today, 7 days and 30 days, broken down by model, surface and provider | Hermes' session store (`state.db`), opened read-only |
 | **Nous Portal** | Subscription and credit balance | Hermes' published `agent.account_usage` API |
 | **OpenAI Codex** | Codex 5-hour and weekly windows | `agent.account_usage` (shown when connected) |

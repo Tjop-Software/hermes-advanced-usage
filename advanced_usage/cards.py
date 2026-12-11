@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Callable, Optional
 
 from . import accounts, claude_code, common, hermes_activity
@@ -21,7 +21,7 @@ def _claude_card(force: bool = False, **_) -> dict:
         return common.unavailable("claude", title, usage.get("message") or "Claude Code is not signed in.",
                                   icon="sparkle")
     out = common.card("claude", title, icon="sparkle",
-                      subtitle=f"{usage.get('plan') or 'Claude'} · used by Claude Code and Hermes' Anthropic route")
+                      subtitle=f"{usage.get('plan') or 'Claude'} · shared by Hermes' Anthropic sign-in and Claude Code")
     out["link"] = {"label": "See all", "url": CLAUDE_USAGE_URL}
     out["status"] = "ok" if usage.get("ok") else ("stale" if usage.get("limits") else "error")
     out["stale"] = bool(usage.get("stale"))
@@ -45,42 +45,73 @@ def _claude_card(force: bool = False, **_) -> dict:
     if usage.get("extra_usage_enabled"):
         out["details"].append("Extra usage (pay-as-you-go credits) is switched on for this plan.")
 
-    # Local Claude Code transcripts, aligned to the plan's own windows.
-    session_start = None
+    # What drew on the plan in each of its own windows: Hermes (every profile, Anthropic route) and local
+    # Claude Code transcripts. The meters above are Anthropic's authoritative numbers; this is context.
     reset_dt = common.parse_iso(session.get("resets_at")) if session else None
-    if reset_dt is not None:
-        session_start = common.iso(reset_dt - timedelta(hours=5))
+    session_start = common.iso(reset_dt - timedelta(hours=5)) if reset_dt is not None else None
+    week_start = b.get("window_started_at")
     try:
-        local = claude_code.local_activity(session_start, b.get("window_started_at"))
+        local = claude_code.local_activity(session_start, week_start)
     except Exception:
         local = None
-    if local:
+    now = common.now()
+    windows = {
+        "session": common.parse_iso(session_start) or now - timedelta(hours=5),
+        "today": datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0),
+        "week": common.parse_iso(week_start) or now - timedelta(days=7),
+    }
+    try:
+        hermes = hermes_activity.plan_usage(windows)
+    except Exception:
+        hermes = None
+    if local or hermes:
         items = []
-        for key, w in local["windows"].items():
-            total = w["input_tokens"] + w["output_tokens"] + w["cache_read_tokens"] + w["cache_write_tokens"]
+        for key, since in windows.items():
+            h = (hermes or {}).get(key) or hermes_activity._plan_bucket()
+            c = ((local or {}).get("windows") or {}).get(key) or claude_code._bucket()
+            tok = {k: h[k] + c[k] for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")}
+            total = sum(tok.values())
+            calls = h["calls"] + c["messages"]
+            sources = [(f"Hermes · {name}", v[0], v[1]) for name, v in h["by_profile"].items()]
+            if c["messages"]:
+                cc_total = sum(c[k] for k in tok)
+                sources.append(("Claude Code (local)", c["messages"], cc_total))
+            models: dict[str, list] = {}
+            for name, v in h["by_model"].items():
+                m = models.setdefault(name, [0.0, 0.0])
+                m[0] += v[0]
+                m[1] += v[1]
+            for name, v in c["by_model"].items():
+                m = models.setdefault(name, [0.0, 0.0])
+                m[0] += v["messages"]
+                m[1] += v["total_tokens"]
             sections = []
-            if w["by_model"]:
+            if sources:
+                sections.append({"title": "By source", "rows": [
+                    {"label": label, "value": f"{common.compact(n)} calls · {common.compact(t)} tok",
+                     "hint": f"{(t / total * 100) if total else 0:.0f}% of tokens"}
+                    for label, n, t in sorted(sources, key=lambda s: -s[2]) if t or n]})
+            if models:
                 sections.append({"title": "By model", "rows": [
-                    {"label": m, "value": f"{v['messages']} resp · {common.compact(v['total_tokens'])} tok", "hint": None}
-                    for m, v in sorted(w["by_model"].items(), key=lambda kv: -kv[1]["total_tokens"])]})
-            if w["by_entrypoint"]:
-                sections.append({"title": "By entry point", "rows": [
-                    {"label": e, "value": f"{v['messages']} resp · {common.compact(v['output_tokens'])} out", "hint": None}
-                    for e, v in sorted(w["by_entrypoint"].items(), key=lambda kv: -kv[1]["messages"])]})
-            items.append({"key": key, "label": ENTRY_LABELS.get(key, key), "since": w["since"], "stats": [
-                {"label": "Responses", "value": common.compact(w["messages"]), "hint": None},
-                {"label": "Output tokens", "value": common.compact(w["output_tokens"]), "hint": None},
+                    {"label": name, "value": f"{common.compact(v[0])} calls · {common.compact(v[1])} tok", "hint": None}
+                    for name, v in sorted(models.items(), key=lambda kv: -kv[1][1])]})
+            items.append({"key": key, "label": ENTRY_LABELS.get(key, key), "since": common.iso(since), "stats": [
+                {"label": "API calls", "value": common.compact(calls), "hint": None},
+                {"label": "Output tokens", "value": common.compact(tok["output_tokens"]), "hint": None},
                 {"label": "Total tokens", "value": common.compact(total),
-                 "hint": (f"Input {common.compact(w['input_tokens'])} · cache read {common.compact(w['cache_read_tokens'])}"
-                          f" · cache write {common.compact(w['cache_write_tokens'])} · output {common.compact(w['output_tokens'])}")},
+                 "hint": (f"Input {common.compact(tok['input_tokens'])} · cache read {common.compact(tok['cache_read_tokens'])}"
+                          f" · cache write {common.compact(tok['cache_write_tokens'])} · output {common.compact(tok['output_tokens'])}")},
             ], "sections": sections})
-        out["tabs"] = {"title": "Local Claude Code activity", "items": items}
+        out["tabs"] = {"title": "What used the plan (estimate)", "items": items}
+        out["details"].append("Activity tabs: Hermes' Anthropic calls from every profile plus local Claude Code "
+                              "transcripts. Sessions spanning a window edge are pro-rated, so treat them as estimates; "
+                              "the meters are Anthropic's own figures.")
     return out
 
 
 SOURCES: dict[str, dict] = {
     "claude": {"title": "Claude plan", "build": _claude_card, "default": True,
-               "about": "5-hour and weekly limits of your Claude Pro/Max plan, plus local Claude Code tokens."},
+               "about": "5-hour and weekly limits of your Claude Pro/Max plan, plus what used it (Hermes profiles, Claude Code)."},
     "hermes": {"title": "Hermes activity", "build": hermes_activity.build_card, "default": True,
                "about": "Hermes' own sessions: tokens, API calls and estimated cost by model and surface."},
     "nous": {"title": "Nous Portal", "build": accounts.build_nous_card, "default": True,

@@ -238,12 +238,24 @@ def history(hours: int = 24) -> dict:
 
 # ── plan limits ──────────────────────────────────────────────────────────────
 
+def _scope_label(key: str, scope: Any) -> Optional[str]:
+    """``weekly_scoped`` limits carry the model/surface they cover (e.g. Fable); name the meter after it."""
+    if not isinstance(scope, dict):
+        return None
+    names = [part.get("display_name") or part.get("id") for part in (scope.get("model"), scope.get("surface"))
+             if isinstance(part, dict) and (part.get("display_name") or part.get("id"))]
+    if not names:
+        return None
+    period = "Weekly" if key.startswith(("weekly", "seven_day")) else "5-hour" if key in ("session", "five_hour") else None
+    return f"{period} · {' · '.join(names)}" if period else " · ".join(names)
+
+
 def _limit(key: str, percent: Any, precise: Any, resets_at: Any, severity: Any = None,
-           is_active: Any = None) -> dict:
+           is_active: Any = None, scope: Any = None) -> dict:
     p = float(precise if isinstance(precise, (int, float)) else percent or 0)
     return {
         "key": key,
-        "label": LIMIT_LABELS.get(key, key.replace("_", " ").capitalize()),
+        "label": _scope_label(key, scope) or LIMIT_LABELS.get(key, key.replace("_", " ").capitalize()),
         "percent": int(round(float(percent))) if isinstance(percent, (int, float)) else int(round(p)),
         "percent_precise": round(p, 2),
         "resets_at": resets_at,
@@ -255,12 +267,17 @@ def _limit(key: str, percent: Any, precise: Any, resets_at: Any, severity: Any =
 def normalise(raw: dict, oauth: dict) -> dict:
     limits: list[dict] = []
     if isinstance(raw.get("limits"), list) and raw["limits"]:
+        seen: dict[str, int] = {}
         for item in raw["limits"]:
             if not isinstance(item, dict) or item.get("percent") is None:
                 continue
-            limits.append(_limit(str(item.get("kind") or item.get("group") or "limit"), item.get("percent"),
+            key = str(item.get("kind") or item.get("group") or "limit")
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:  # several scoped limits share a kind; keys must stay unique for history/sparklines
+                key = f"{key}_{seen[key]}"
+            limits.append(_limit(key, item.get("percent"),
                                  item.get("percent_precise"), item.get("resets_at"), item.get("severity"),
-                                 item.get("is_active")))
+                                 item.get("is_active"), item.get("scope")))
     else:
         for key in ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"):
             window = raw.get(key)
