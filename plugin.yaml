@@ -4,7 +4,7 @@ kind: standalone
 version: 0.2.0
 author: tjopsec
 license: MIT
-homepage: https://github.com/Tjopsec-Software/hermes-advanced-usage
+homepage: https://github.com/Tjop-Software/hermes-advanced-usage
 description: >
   One expandable widget for all your AI usage in Hermes: Claude plan limits
   (5-hour and weekly, shared by Claude Code and Hermes' Anthropic route),

@@ -2,18 +2,18 @@
 # Re-pin `sha` and the image URLs to the commit being submitted before opening the PR.
 name: advanced-usage
 title: Advanced Usage
-repo: https://github.com/Tjopsec-Software/hermes-advanced-usage
+repo: https://github.com/Tjop-Software/hermes-advanced-usage
 sha: 282646f099764c43b8ac6cd473a357b45bfa2309
 version: "0.2.0"
 description: "One expandable desktop widget for all your AI usage: Claude plan limits (5-hour and weekly, shared by Claude Code and Hermes' Anthropic OAuth route) with a 24 h history and local Claude Code token totals; Hermes' own sessions, tokens and estimated cost by model, surface and provider (read-only state.db); Nous Portal credits and OpenAI Codex / OpenRouter limits through the published agent.account_usage API. Pane, /usage page, status-bar chip showing the hottest meter, configurable warn/critical alerts (in-app toast plus OS notification once per limit window), in-widget settings, and a read-only usage_overview tool so agents can check headroom before delegating. Disclosure — reads Claude Code's stored OAuth token from ~/.claude/.credentials.json to call api.anthropic.com/api/oauth/usage (the endpoint behind Claude Code's /usage; undocumented); never refreshes, rotates or writes any credential, and no credential reaches the UI, logs or tool output. No other network destinations beyond what Hermes' own account-usage API contacts."
 maintainer: tjopsec
 tier: community
 category: desktop
-docs_url: https://github.com/Tjopsec-Software/hermes-advanced-usage#readme
-image: https://raw.githubusercontent.com/Tjopsec-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/cover.png
+docs_url: https://github.com/Tjop-Software/hermes-advanced-usage#readme
+image: https://raw.githubusercontent.com/Tjop-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/cover.png
 screenshots:
-  - https://raw.githubusercontent.com/Tjopsec-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/screenshot-panel.png
-  - https://raw.githubusercontent.com/Tjopsec-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/screenshot-settings.png
+  - https://raw.githubusercontent.com/Tjop-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/screenshot-panel.png
+  - https://raw.githubusercontent.com/Tjop-Software/hermes-advanced-usage/282646f099764c43b8ac6cd473a357b45bfa2309/assets/screenshot-settings.png
 readme: true
 platforms: []
 capabilities:
