@@ -2,7 +2,7 @@
  * Advanced Usage — desktop half.
  *
  * One widget for every usage source: expandable cards (Claude plan, Hermes activity, Nous Portal,
- * Codex, OpenRouter, …) in a pane and a full page, a status-bar chip showing the hottest meter,
+ * Codex, OpenRouter, …) on a full page (rail button, like Kanban), a status-bar chip showing the hottest meter,
  * palette commands, in-widget settings, and once-per-window alerts at configurable thresholds.
  * Data comes from this plugin's backend at /api/plugins/advanced-usage.
  *
@@ -555,7 +555,6 @@ export default {
     settings.load()
     expanded.load()
     ctx.registerMany([
-      { id: 'pane', area: 'panes', title: 'Usage', data: { placement: 'right', width: '340px' }, render: () => jsx(UsagePanel, {}) },
       { id: 'page', area: ROUTES_AREA, data: { path: ROUTE }, render: () => jsx('div', { style: { height: '100%', maxWidth: 720 }, children: jsx(UsagePanel, {}) }) },
       { id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: ROUTE, label: 'Usage', codicon: 'pulse' } },
       { id: 'chip', area: 'statusBar.right', order: 125, render: () => jsx(UsageChip, {}) },
