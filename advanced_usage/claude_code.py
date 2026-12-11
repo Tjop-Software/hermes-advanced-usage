@@ -25,6 +25,8 @@ from typing import Any, Optional
 
 PLUGIN_ID = "advanced-usage"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+PROFILE_URL = "https://api.anthropic.com/api/oauth/profile"
+PROFILE_TTL_SECONDS = 3600      # the plan rarely changes; look it up at most hourly
 CACHE_TTL_SECONDS = 60          # never hit the endpoint more than once a minute
 FORCE_MIN_SECONDS = 15          # even a forced refresh is throttled
 LOCAL_CACHE_TTL_SECONDS = 60
@@ -42,6 +44,7 @@ LIMIT_LABELS = {
     "seven_day_sonnet": "Weekly · Sonnet",
 }
 PLAN_LABELS = {"pro": "Pro", "max": "Max", "team": "Team", "enterprise": "Enterprise", "free": "Free"}
+TIER_SUFFIXES = {"5x": "Max 5x", "20x": "Max 20x"}
 ENTRYPOINT_LABELS = {
     "cli": "Claude Code CLI",
     "sdk-cli": "Headless (claude -p)",
@@ -54,6 +57,7 @@ ENTRYPOINT_LABELS = {
 
 _lock = threading.Lock()
 _cache: dict[str, Any] = {"at": 0.0, "value": None}
+_profile_cache: dict[str, Any] = {"at": 0.0, "token": None, "value": None}
 _local_lock = threading.Lock()
 _local_files: dict[str, tuple[float, int, list]] = {}
 _local_cache: dict[str, Any] = {"at": 0.0, "value": None}
@@ -107,7 +111,7 @@ def _parse_iso(value: Any) -> Optional[datetime]:
 
 # ── credentials ──────────────────────────────────────────────────────────────
 
-def _read_credentials() -> tuple[Optional[dict], Optional[str]]:
+def _read_claude_code_credentials() -> tuple[Optional[dict], Optional[str]]:
     path = claude_dir() / ".credentials.json"
     if not path.is_file():
         return None, f"No Claude Code sign-in found at {path}. Run `claude` and sign in with your Claude plan."
@@ -118,7 +122,43 @@ def _read_credentials() -> tuple[Optional[dict], Optional[str]]:
     oauth = data.get("claudeAiOauth") if isinstance(data, dict) else None
     if not isinstance(oauth, dict) or not oauth.get("accessToken"):
         return None, "Claude Code is not signed in with a Claude plan (API-key logins have no plan limits)."
-    return oauth, None
+    return dict(oauth, source="claude_code"), None
+
+
+def _read_hermes_credentials() -> list[dict]:
+    """Hermes' own Anthropic OAuth sign-ins (``auth.json`` credential pool). Read-only, never refreshed."""
+    try:
+        data = json.loads((hermes_home() / "auth.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    pool = (data.get("credential_pool") or {}).get("anthropic") if isinstance(data, dict) else None
+    out = []
+    for entry in pool or []:
+        if not isinstance(entry, dict) or entry.get("auth_type") != "oauth" or not entry.get("access_token"):
+            continue
+        out.append({"accessToken": entry["access_token"], "expiresAt": entry.get("expires_at_ms"),
+                    "subscriptionType": None, "rateLimitTier": None, "source": "hermes"})
+    return out
+
+
+def _expired(oauth: dict) -> bool:
+    expires = oauth.get("expiresAt")
+    return isinstance(expires, (int, float)) and expires / 1000 < time.time()
+
+
+def _candidates() -> tuple[list[dict], Optional[str]]:
+    """Usable plan tokens, Claude Code's first, then Hermes' Anthropic route."""
+    cc, error = _read_claude_code_credentials()
+    tokens = [cc] if cc and not _expired(cc) else []
+    if cc and _expired(cc):
+        error = "Claude Code's sign-in token has expired. Run any `claude` command to refresh it."
+    tokens += [c for c in _read_hermes_credentials() if not _expired(c)]
+    return tokens, error
+
+
+def _read_credentials() -> tuple[Optional[dict], Optional[str]]:  # kept for callers of v0.2
+    tokens, error = _candidates()
+    return (tokens[0], None) if tokens else (None, error)
 
 
 # ── snapshot persistence ─────────────────────────────────────────────────────
@@ -243,10 +283,15 @@ def normalise(raw: dict, oauth: dict) -> dict:
                      for r in b["rows"] if isinstance(r, dict)],
         }
     extra = raw.get("extra_usage") if isinstance(raw.get("extra_usage"), dict) else {}
-    plan_key = str(oauth.get("subscriptionType") or "").lower()
+    plan, tier = _plan_from_profile(oauth.get("_profile"))
+    if not plan:  # login-time fields: go stale after an upgrade until the next sign-in
+        plan_key = str(oauth.get("subscriptionType") or "").lower()
+        plan = PLAN_LABELS.get(plan_key, plan_key.capitalize() or "Unknown")
+        tier = oauth.get("rateLimitTier")
     return {
-        "plan": PLAN_LABELS.get(plan_key, plan_key.capitalize() or "Unknown"),
-        "rate_limit_tier": oauth.get("rateLimitTier"),
+        "plan": plan,
+        "rate_limit_tier": tier,
+        "credential_source": oauth.get("source"),
         "limits": limits,
         "breakdown": breakdown,
         "extra_usage_enabled": bool(extra.get("is_enabled")),
@@ -254,8 +299,32 @@ def normalise(raw: dict, oauth: dict) -> dict:
     }
 
 
-def _fetch(token: str) -> dict:
-    req = urllib.request.Request(USAGE_URL, headers={
+def _plan_from_profile(profile: Any) -> tuple[Optional[str], Optional[str]]:
+    org = profile.get("organization") if isinstance(profile, dict) else None
+    if not isinstance(org, dict):
+        return None, None
+    tier = org.get("rate_limit_tier")
+    key = str(org.get("organization_type") or "").lower().removeprefix("claude_")
+    plan = PLAN_LABELS.get(key, key.capitalize() or None)
+    if plan == "Max" and isinstance(tier, str):
+        plan = next((label for suffix, label in TIER_SUFFIXES.items() if tier.endswith(suffix)), plan)
+    return plan, tier
+
+
+def _fetch_profile(token: str) -> Optional[dict]:
+    """Live plan lookup (cached hourly). Failure is harmless: we fall back to the login-time fields."""
+    if _profile_cache["token"] == token and time.time() - _profile_cache["at"] < PROFILE_TTL_SECONDS:
+        return _profile_cache["value"]
+    try:
+        value = _fetch(token, PROFILE_URL)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        value = None
+    _profile_cache.update(at=time.time(), token=token, value=value)
+    return value
+
+
+def _fetch(token: str, url: str = USAGE_URL) -> dict:
+    req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {token}",
         "anthropic-beta": "oauth-2025-04-20",
         "Content-Type": "application/json",
@@ -291,30 +360,34 @@ def get_usage(force: bool = False) -> dict:
 
 
 def _get_usage_uncached() -> dict:
-    oauth, error = _read_credentials()
-    if oauth is None:
-        return _with_status(_load_snapshot(), "no_credentials", error)
-    expires = oauth.get("expiresAt")
-    if isinstance(expires, (int, float)) and expires / 1000 < time.time():
-        return _with_status(_load_snapshot(), "token_expired",
-                            "Claude Code's sign-in token has expired. Run any `claude` command to refresh it; "
-                            "showing the last reading.")
-    try:
-        value = normalise(_fetch(oauth["accessToken"]), oauth)
-    except urllib.error.HTTPError as exc:
-        status = {401: "token_expired", 403: "forbidden", 429: "rate_limited"}.get(exc.code, "error")
-        message = {
-            "token_expired": "Claude Code's sign-in was rejected. Run `claude` to refresh it; showing the last reading.",
-            "forbidden": "This Claude Code sign-in cannot read plan usage.",
-            "rate_limited": "Anthropic is rate-limiting usage checks; showing the last reading.",
-        }.get(status, f"Usage check failed (HTTP {exc.code}); showing the last reading.")
-        return _with_status(_load_snapshot(), status, message)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-        return _with_status(_load_snapshot(), "offline", f"Could not reach Anthropic ({type(exc).__name__}); "
-                                                         "showing the last reading.")
-    _save_snapshot(value)
-    _append_history(value)
-    return _with_status(value, "ok", None)
+    tokens, error = _candidates()
+    if not tokens:
+        status = "token_expired" if error and "expired" in error else "no_credentials"
+        return _with_status(_load_snapshot(), status,
+                            (error or "No Claude plan sign-in found.") +
+                            " Hermes has no usable Anthropic sign-in either; showing the last reading.")
+    status, message = "error", None
+    for oauth in tokens:  # first token that works wins
+        try:
+            raw = _fetch(oauth["accessToken"])
+        except urllib.error.HTTPError as exc:
+            status = {401: "token_expired", 403: "forbidden", 429: "rate_limited"}.get(exc.code, "error")
+            message = {
+                "token_expired": "The Claude sign-in was rejected. Run `claude` to refresh it; showing the last reading.",
+                "forbidden": "This Claude sign-in cannot read plan usage.",
+                "rate_limited": "Anthropic is rate-limiting usage checks; showing the last reading.",
+            }.get(status, f"Usage check failed (HTTP {exc.code}); showing the last reading.")
+            if status == "rate_limited":
+                break
+            continue
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            return _with_status(_load_snapshot(), "offline", f"Could not reach Anthropic ({type(exc).__name__}); "
+                                                             "showing the last reading.")
+        value = normalise(raw, dict(oauth, _profile=_fetch_profile(oauth["accessToken"])))
+        _save_snapshot(value)
+        _append_history(value)
+        return _with_status(value, "ok", None)
+    return _with_status(_load_snapshot(), status, message)
 
 
 # ── local transcript activity ────────────────────────────────────────────────
