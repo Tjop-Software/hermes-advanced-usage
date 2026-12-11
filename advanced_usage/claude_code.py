@@ -238,16 +238,21 @@ def history(hours: int = 24) -> dict:
 
 # ── plan limits ──────────────────────────────────────────────────────────────
 
-def _scope_label(key: str, scope: Any) -> Optional[str]:
-    """``weekly_scoped`` limits carry the model/surface they cover (e.g. Fable); name the meter after it."""
+def _scope_names(scope: Any) -> Optional[str]:
     if not isinstance(scope, dict):
         return None
     names = [part.get("display_name") or part.get("id") for part in (scope.get("model"), scope.get("surface"))
              if isinstance(part, dict) and (part.get("display_name") or part.get("id"))]
+    return " · ".join(names) or None
+
+
+def _scope_label(key: str, scope: Any) -> Optional[str]:
+    """``weekly_scoped`` limits carry the model/surface they cover (e.g. Fable); name the meter after it."""
+    names = _scope_names(scope)
     if not names:
         return None
     period = "Weekly" if key.startswith(("weekly", "seven_day")) else "5-hour" if key in ("session", "five_hour") else None
-    return f"{period} · {' · '.join(names)}" if period else " · ".join(names)
+    return f"{period} · {names}" if period else names
 
 
 def _limit(key: str, percent: Any, precise: Any, resets_at: Any, severity: Any = None,
@@ -267,17 +272,24 @@ def _limit(key: str, percent: Any, precise: Any, resets_at: Any, severity: Any =
 def normalise(raw: dict, oauth: dict) -> dict:
     limits: list[dict] = []
     if isinstance(raw.get("limits"), list) and raw["limits"]:
+        shares = {s.get("limit_index"): s for s in (raw.get("weekly_scoped_shares") or []) if isinstance(s, dict)}
         seen: dict[str, int] = {}
-        for item in raw["limits"]:
+        for index, item in enumerate(raw["limits"]):
             if not isinstance(item, dict) or item.get("percent") is None:
                 continue
             key = str(item.get("kind") or item.get("group") or "limit")
             seen[key] = seen.get(key, 0) + 1
             if seen[key] > 1:  # several scoped limits share a kind; keys must stay unique for history/sparklines
                 key = f"{key}_{seen[key]}"
-            limits.append(_limit(key, item.get("percent"),
-                                 item.get("percent_precise"), item.get("resets_at"), item.get("severity"),
-                                 item.get("is_active"), item.get("scope")))
+            lim = _limit(key, item.get("percent"), item.get("percent_precise"), item.get("resets_at"),
+                         item.get("severity"), item.get("is_active"), item.get("scope"))
+            lim["group"] = item.get("group")
+            lim["scope_name"] = _scope_names(item.get("scope"))
+            share = shares.get(index)
+            if share:
+                lim["share_of_weekly"] = share.get("used_percent_of_weekly")
+                lim["allowance_of_weekly"] = share.get("allowance_percent_of_weekly")
+            limits.append(lim)
     else:
         for key in ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"):
             window = raw.get(key)

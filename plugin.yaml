@@ -1,7 +1,7 @@
 name: advanced-usage
 label: Advanced Usage
 kind: standalone
-version: 0.2.1
+version: 0.3.0
 author: tjopsec
 license: MIT
 homepage: https://github.com/Tjop-Software/hermes-advanced-usage
