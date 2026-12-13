@@ -1,0 +1,8 @@
+desktop/plugin.js
+tests/preview/dist/
+tests/preview/fixture.json
+package-lock.json
+catalog/
+.venv/
+.pytest_cache/
+.ruff_cache/

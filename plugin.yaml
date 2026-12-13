@@ -1,18 +1,19 @@
 name: advanced-usage
 label: Advanced Usage
 kind: standalone
-version: 0.3.0
+version: 0.4.0
 author: tjopsec
 license: MIT
 homepage: https://github.com/Tjop-Software/hermes-advanced-usage
 description: >
-  One expandable widget for all your AI usage in Hermes: Claude plan limits
-  (5-hour and weekly, shared by Claude Code and Hermes' Anthropic route),
-  Hermes' own tokens and estimated cost by model and surface, Nous Portal
-  credits, and OpenAI Codex / OpenRouter limits when connected. Desktop pane,
-  page, status-bar chip and threshold alerts, plus a read-only usage_overview
-  tool so agents can check headroom before delegating. Read-only: never
-  refreshes or writes any credential.
+  All your AI usage on one page in Hermes: Claude plan limits (5-hour and
+  weekly, shared by Claude Code and Hermes' Anthropic route) with a forecast
+  and up to 14 days of history, what used the plan by profile and model,
+  Hermes' own tokens and estimated cost, Nous Portal credits, and OpenAI Codex
+  and OpenRouter limits when connected. Desktop page, status-bar chip and
+  threshold alerts, plus a read-only usage_overview tool so agents can check
+  how much room is left before delegating. Read-only: never refreshes or
+  writes any credential.
 provides_tools:
   - usage_overview
 provides_hooks: []

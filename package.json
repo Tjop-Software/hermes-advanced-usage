@@ -1,0 +1,30 @@
+{
+  "name": "hermes-advanced-usage",
+  "private": true,
+  "version": "0.4.0",
+  "description": "Build tooling for the Advanced Usage desktop half. React and the plugin SDK come from the host.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild desktop/src/plugin.jsx --bundle --format=esm --target=es2022 --minify --jsx=automatic --loader:.css=text --external:react --external:react/jsx-runtime --external:@hermes/plugin-sdk --banner:js=\"/* Advanced Usage desktop bundle: built from desktop/src with esbuild (npm run build). */\" --outfile=desktop/plugin.js",
+    "check": "node --input-type=module --check < desktop/plugin.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test tests/",
+    "preview:build": "esbuild tests/preview/main.jsx --bundle --jsx=automatic --loader:.css=text --alias:@hermes/plugin-sdk=./tests/preview/sdk.jsx --outdir=tests/preview/dist",
+    "preview": "python tests/preview/fixture.py && npm run preview:build && python -m http.server 8126 --bind 127.0.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nanostores/react": "^1.0.0",
+    "@tanstack/react-query": "^5.104.1",
+    "@vscode/codicons": "^0.0.45",
+    "esbuild": "0.28.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^17.0.0",
+    "nanostores": "^1.4.2",
+    "prettier": "^3.10.2",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Advanced Usage preview</title>
+    <link rel="stylesheet" href="/node_modules/@vscode/codicons/dist/codicon.css" />
+    <style>
+      /* The desktop app's theme variables that the page reads, in both modes. */
+      :root {
+        --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        --ui-base: #17171a;
+        --ui-accent: #0053fd;
+        --ui-text-primary: color-mix(in srgb, var(--ui-base) 94%, transparent);
+        --ui-text-secondary: color-mix(in srgb, var(--ui-base) 74%, transparent);
+        --ui-text-tertiary: color-mix(in srgb, var(--ui-base) 54%, transparent);
+        --ui-text-quaternary: color-mix(in srgb, var(--ui-base) 36%, transparent);
+        --ui-stroke-secondary: color-mix(in srgb, var(--ui-base) 14%, transparent);
+        --ui-status-warning: #b45309;
+        --ui-red: #cf2d56;
+        --ui-orange: #db704b;
+        --ui-yellow: #c08532;
+        --ui-green: #1f8a65;
+        --ui-cyan: #4c7f8c;
+        --ui-blue: #0053fd;
+        --ui-purple: #9e94d5;
+        --ui-bg-editor: #f8faff;
+        --ui-bg-elevated: #ffffff;
+        color-scheme: light;
+      }
+      html.dark {
+        --ui-base: #ececf1;
+        --ui-accent: #7fa8e8;
+        --ui-status-warning: #fbbf24;
+        --ui-red: #e75e78;
+        --ui-green: #55a583;
+        --ui-cyan: #6f9ba6;
+        --ui-blue: #5b8def;
+        --ui-bg-editor: #0d0d0e;
+        --ui-bg-elevated: #1b1b1f;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--ui-bg-editor);
+        font-family: ui-sans-serif, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #root > .au {
+        flex: 1;
+        min-height: 0;
+      }
+      /* Stand-in for the app's status bar, where the plugin's chip sits. */
+      #status-bar {
+        flex: none;
+        display: flex;
+        justify-content: flex-end;
+        height: 22px;
+        padding: 0 10px;
+        border-top: 1px solid var(--ui-stroke-secondary);
+        color: var(--ui-text-tertiary);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="./dist/main.js"></script>
+  </body>
+</html>

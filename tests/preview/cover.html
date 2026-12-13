@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- The cover image (assets/cover.png): a screenshot of this page in a 2400 x 1200 window. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Advanced Usage cover</title>
+    <style>
+      html {
+        overflow: hidden;
+      }
+      body {
+        position: relative;
+        width: 1200px;
+        height: 600px;
+        margin: 0;
+        overflow: hidden;
+        zoom: 2;
+        background:
+          radial-gradient(60% 90% at 88% 8%, rgb(127 168 232 / 0.2), transparent 70%),
+          radial-gradient(50% 80% at 0% 100%, rgb(60 70 150 / 0.28), transparent 70%), #0b0c11;
+        color: #ececf1;
+        font-family: ui-sans-serif, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .words {
+        position: absolute;
+        left: 64px;
+        top: 76px;
+        width: 470px;
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        color: #7fa8e8;
+      }
+      h1 {
+        margin: 18px 0 0;
+        font-size: 76px;
+        font-weight: 750;
+        line-height: 0.98;
+        letter-spacing: -0.03em;
+      }
+      h1 span {
+        color: #a9c6f3;
+      }
+      .tagline {
+        margin: 26px 0 0;
+        font-size: 21px;
+        line-height: 1.4;
+        color: rgb(236 236 241 / 0.74);
+      }
+      ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin: 30px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        padding: 7px 14px;
+        border: 1px solid rgb(236 236 241 / 0.16);
+        border-radius: 999px;
+        background: rgb(236 236 241 / 0.05);
+        font-size: 14px;
+        color: rgb(236 236 241 / 0.86);
+      }
+      .foot {
+        position: absolute;
+        left: 64px;
+        bottom: 44px;
+        margin: 0;
+        font-size: 14px;
+        color: rgb(236 236 241 / 0.5);
+      }
+      .foot b {
+        margin-right: 22px;
+        font-weight: 500;
+      }
+      .foot b::before {
+        content: '◆';
+        margin-right: 8px;
+        font-size: 10px;
+        color: #7fa8e8;
+      }
+      .window {
+        position: absolute;
+        left: 590px;
+        top: 58px;
+        width: 760px;
+        height: 620px;
+        border: 1px solid rgb(236 236 241 / 0.16);
+        border-radius: 16px;
+        background: #0d0d0e;
+        box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+        overflow: hidden;
+      }
+      .window img {
+        display: block;
+        width: 900px;
+        margin: -4px 0 0 -52px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="words">
+      <p class="eyebrow">HERMES PLUGIN</p>
+      <h1>Advanced <span>Usage</span></h1>
+      <p class="tagline">Every plan limit, credit balance and token you spend, on one page inside Hermes.</p>
+      <ul>
+        <li>Claude plan · 5-hour and weekly</li>
+        <li>What used the plan</li>
+        <li>Hermes tokens and cost</li>
+        <li>Nous Portal</li>
+        <li>Codex</li>
+        <li>OpenRouter</li>
+      </ul>
+    </div>
+    <p class="foot"><b>Threshold alerts</b><b>Status-bar chip</b><b>usage_overview agent tool</b></p>
+    <div class="window"><img src="../../assets/screenshot-page.png" alt="" /></div>
+  </body>
+</html>
